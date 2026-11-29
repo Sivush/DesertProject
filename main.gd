@@ -34,7 +34,7 @@ func _ready():
 	var cells = []
 	for gx in 4:
 		for gz in 4:
-			cells.append(Vector2(-3 + gx * 2, -3 + gz * 2))
+			cells.append(Vector2i(gx, gz))
 	cells.shuffle()
 
 	# Создаём плитки одну за другой
@@ -47,7 +47,10 @@ func _ready():
 		# Фабрика собирает готовую плитку, а мы ставим её в свою клетку со случайным сдвигом
 		var item = TileFactory.create(type, digs)
 		var cell = cells[i]
-		item.place(cell.x + randf_range(-0.3, 0.3), cell.y + randf_range(-0.3, 0.3))
+		item.cell = cell  # запоминаем клетку, чтобы ветер знал, кто стоит у края
+		var x = -3 + cell.x * 2  # номер клетки -> координата в мире (-3, -1, 1, 3)
+		var z = -3 + cell.y * 2
+		item.place(x + randf_range(-0.3, 0.3), z + randf_range(-0.3, 0.3))
 		add_child(item)
 
 

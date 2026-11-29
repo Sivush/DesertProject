@@ -65,7 +65,9 @@ static func make_cover(alpha):
 	# Градиент от цвета песка (центр) к прозрачному (край)
 	var gradient = Gradient.new()
 	gradient.set_color(0, Color(0.85, 0.71, 0.48, 1.0))
-	gradient.set_color(1, Color(0.85, 0.71, 0.48, 0.0))
+	gradient.set_color(1, Color(0.85, 0.71, 0.48, 0.0)) 
+	gradient.add_point(0.6, Color(0.85, 0.71, 0.48, 1.0))  # до этого места пыль сплошная (плитка занимает ~0.55) 
+	
 
 	# Из градиента делаем круглую картинку
 	var tex = GradientTexture2D.new()

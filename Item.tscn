@@ -1,6 +1,6 @@
 [gd_scene format=3 uid="uid://b8osgkmy1rb2d"]
 
-[ext_resource type="Script" path="res://item.gd" id="1_item"]
+[ext_resource type="Script" uid="uid://cxxl1tuoktegu" path="res://item.gd" id="1_item"]
 
 [sub_resource type="BoxMesh" id="BoxMesh_p1gr0"]
 size = Vector3(1, 0.15, 1)
