@@ -2,6 +2,7 @@ extends Node3D
 ## Главный скрипт игры.
 ## Создаёт плитки на поле, обрабатывает клики мыши и следит за победой и проигрышем.
 ## Внешний вид плиток собирает tile_factory.gd, а поведение плитки (копание) описано в item.gd.
+## Ветер живёт в wind.gd: main.gd только сообщает ему о каждом ходе.
 
 const TileFactory = preload("res://tile_factory.gd")  # фабрика плиток
 
@@ -21,6 +22,8 @@ const MOVE_LIMIT = 63  # сколько ходов (кликов по плитк
 @onready var shelf = $Shelf  # полка, на которую летят плитки (скрипт shelf.gd)
 @onready var result_label = $UI/ResultLabel  # надпись «Победа!» / «Вы проиграли»
 @onready var moves_label = $UI/MovesLabel  # надпись «Ходы: N»
+@onready var wind = $Wind  # ветер (скрипт wind.gd)
+@onready var wind_label = $UI/WindLabel  # предупреждение «Ветер слева через N»
 
 
 # ---------- СОСТОЯНИЕ ИГРЫ ----------
@@ -36,6 +39,8 @@ func _ready():
 	# Подписываемся на сигналы полки: когда она заполнилась и когда собралась тройка
 	shelf.shelf_full.connect(_on_shelf_full)
 	shelf.triple_removed.connect(_on_triple_removed)
+	# И на сигнал ветра: когда сменилась сторона или счётчик, обновляем предупреждение
+	wind.changed.connect(update_wind_label)
 
 	# Делим поле на сетку и перемешиваем клетки, чтобы плитки не лежали друг на друге
 	var cells = []
@@ -49,8 +54,8 @@ func _ready():
 		# Плитки идут тройками, а тройки по кругу перебирают типы (21 плитка = 7 троек: типы 0,1,2,3,4,0,1).
 		# Так плиток каждого типа всегда кратно трём, и уровень можно пройти
 		var type = floori(i / 3.0) % TileFactory.type_count()
-		# Сколько копаний нужно плитке: 1 или 2
-		var digs = 1 + randi() % 2
+		# Плитка лежит под одним слоем песка: откапывается с первого касания
+		var digs = 1
 
 		# Фабрика собирает готовую плитку, а мы ставим её в свою клетку со случайным сдвигом
 		var item = TileFactory.create(type, digs)
@@ -63,6 +68,16 @@ func _ready():
 		add_child(item)
 
 	update_moves_label()
+	wind.start(GRID_W, GRID_H)
+
+
+# Плитки, которые лежат на поле (не на полке и не в полёте к ней). Нужно ветру
+func field_items():
+	var result = []
+	for child in get_children():
+		if child is RigidBody3D and not shelf.has_item(child) and not child.is_queued_for_deletion():
+			result.append(child)
+	return result
 
 
 # ---------- ПОБЕДА И ПРОИГРЫШ ----------
@@ -94,8 +109,34 @@ func update_moves_label():
 func use_move():
 	moves_left -= 1
 	update_moves_label()
+	wind.on_move()
 	if moves_left <= 0:
 		check_out_of_moves()
+
+# Обновляет предупреждение о ветре
+func update_wind_label():
+	# Во время порыва и до следующего хода показываем, откуда он налетел
+	if wind.busy:
+		wind_label.text = "Порыв %s!" % wind.SIDE_NAMES[wind.side]
+		return
+	if wind.just_gusted:
+		var n = wind.moves_until_gust
+		wind_label.text = "Порыв %s! Следующий через %d %s" % [wind.SIDE_NAMES[wind.last_side], n, moves_word(n)]
+		return
+
+	# Сторону называем, только если она известна заранее (см. side_known() в wind.gd)
+	var where = ""
+	if wind.side_known():
+		where = " " + wind.SIDE_NAMES[wind.side]
+
+	if wind.moves_until_gust == 1:
+		wind_label.text = "Ветер%s после этого хода!" % where
+	else:
+		wind_label.text = "Ветер%s через %d %s" % [where, wind.moves_until_gust, moves_word(wind.moves_until_gust)]
+
+# «через 3 хода», но «через 5 ходов»
+func moves_word(n):
+	return "хода" if n >= 2 and n <= 4 else "ходов"
 
 # Ходы закончились: ждём, пока полка доиграет анимацию, и только потом решаем, проиграл ли игрок.
 # Последний ход мог собрать последнюю тройку, и тогда это победа, а не проигрыш
@@ -128,8 +169,8 @@ func _input(event):
 		var result = get_world_3d().direct_space_state.intersect_ray(query)
 		if result:
 			var item = result.collider
-			# Нас интересуют только плитки, которые ещё не на полке (и полка сейчас не занята анимацией)
-			if item is RigidBody3D and not shelf.has_item(item) and not shelf.busy:
+			# Нас интересуют только плитки, которые ещё не на полке (и полка с ветром сейчас не заняты анимацией)
+			if item is RigidBody3D and not shelf.has_item(item) and not shelf.busy and not wind.busy:
 				if not item.is_dug_out():
 					item.dig()  # плитка ещё в песке: копаем
 					use_move()

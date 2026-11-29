@@ -10,7 +10,7 @@ signal triple_removed  # собралась и убралась тройка о�
 
 # ---------- НАСТРОЙКИ ----------
 
-const SLOT_COUNT = 7  # сколько слотов на полке
+const SLOT_COUNT = 5  # сколько слотов на полке (если меняешь, подгони ширину доски ShelfBoard в сцене)
 const SLOT_SPACING = 0.55  # расстояние между слотами
 const SLOT_Y = -2.4  # высота слотов относительно камеры (минус = ниже центра экрана)
 const SLOT_DEPTH = -8.0  # расстояние от камеры до полки (минус = вперёд от камеры)
@@ -39,7 +39,7 @@ func has_item(item):
 # Слоты привязаны к камере, поэтому полка всегда на одном месте экрана
 func slot_position(index):
 	var camera = get_viewport().get_camera_3d()
-	var local_pos = Vector3((index - 3) * SLOT_SPACING, SLOT_Y, SLOT_DEPTH)
+	var local_pos = Vector3((index - (SLOT_COUNT - 1) / 2.0) * SLOT_SPACING, SLOT_Y, SLOT_DEPTH)  # слоты по центру экрана
 	return camera.global_transform * local_pos
 
 

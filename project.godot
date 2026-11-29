@@ -29,6 +29,25 @@ window/stretch/aspect="expand"
 
 3d/physics_engine="Jolt Physics"
 
+[shader_globals]
+
+sand_offset_old={
+"type": "vec2",
+"value": Vector2(0, 0)
+}
+sand_offset_new={
+"type": "vec2",
+"value": Vector2(0, 0)
+}
+wind_dir={
+"type": "vec2",
+"value": Vector2(0, 1)
+}
+wind_front={
+"type": "float",
+"value": 10000.0
+}
+
 [rendering]
 
 rendering_device/driver.windows="d3d12"

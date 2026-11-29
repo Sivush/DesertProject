@@ -8,7 +8,8 @@ shader_type spatial;
 const vec3 GOLD_COLOR = vec3(1.0, 0.78, 0.25);
 const float GOLD_STRENGTH = 0.45;  // насколько сильно песок окрашен в золото (0 = совсем нет)
 const float SPARKLE_SIZE = 12.0;  // искорок на единицу мира: больше = искорки мельче
-const float SPARKLE_RARITY = 0.97;  // ближе к 1 = искорки реже и короче
+const float SPARKLE_RARITY = 0.99;  // ближе к 1 = искорки реже и короче
+const float SPARKLE_CELLS = 0.45;  // какая доля клеток вообще умеет вспыхивать (0..1)
 
 uniform float alpha : hint_range(0.0, 1.0) = 1.0;  // плотность слоя: 0 = песка нет, 1 = плитку не видно
 
@@ -32,7 +33,8 @@ void fragment() {
 
 	// Искорки: поле делится на крошечные клетки, и каждая вспыхивает в свой случайный момент
 	vec2 cell = floor(world_pos.xz * SPARKLE_SIZE);
-	float sparkle = step(SPARKLE_RARITY, sin(TIME * 3.0 + hash(cell) * 6.2832));
+	float can_sparkle = step(1.0 - SPARKLE_CELLS, hash(cell + 7.0));
+	float sparkle = can_sparkle * step(SPARKLE_RARITY, sin(TIME * 3.0 + hash(cell) * 6.2832));
 
 	ALBEDO = mix(sand_albedo(world_pos.xz), GOLD_COLOR, gold);
 	EMISSION = GOLD_COLOR * (gold * 0.3 * shimmer + sparkle * gold * 3.0);

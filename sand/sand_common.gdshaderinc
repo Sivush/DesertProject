@@ -12,6 +12,15 @@ const vec3 SAND_HIGH = vec3(0.92, 0.79, 0.57);  // цвет песка на гр
 
 uniform sampler2D warp_texture : filter_linear_mipmap, repeat_enable;  // шум, который изгибает гребни
 
+// ---------- ПЕРЕМЕНА РЕЛЬЕФА ВЕТРОМ ----------
+// Глобальные параметры (Проект → Настройки проекта → Глобальные параметры шейдеров):
+// одно значение на все шейдеры сразу, поэтому земля и слои над плитками меняются одновременно.
+// Меняет их effects.gd во время песчаной волны.
+global uniform vec2 sand_offset_old;  // сдвиг узора ряби до порыва
+global uniform vec2 sand_offset_new;  // сдвиг узора после порыва (случайный, поэтому узор новый)
+global uniform vec2 wind_dir;  // куда дует ветер: (X, Z) мира
+global uniform float wind_front;  // где сейчас граница «старый/новый узор» вдоль ветра
+
 varying vec3 world_pos;
 
 // Форма одной волны от 0 (впадина) до 1 (гребень):
@@ -21,10 +30,13 @@ float ripple_profile(float phase) {
 	return s < 0.75 ? smoothstep(0.0, 0.75, s) : 1.0 - smoothstep(0.75, 1.0, s);
 }
 
-// Высота песка в точке p (p = мировые X и Z)
+// Высота песка в точке p (p = мировые X и Z).
+// Позади границы wind_front узор уже новый, впереди ещё старый, между ними плавный переход
 float sand_height(vec2 p) {
-	float warp = texture(warp_texture, p * WARP_SCALE).r;
-	return ripple_profile(p.y / RIPPLE_LENGTH + warp * RIPPLE_WARP) * RIPPLE_HEIGHT;
+	float passed = smoothstep(wind_front + 0.5, wind_front - 0.5, dot(p, wind_dir));  // 1 = ветер уже прошёл
+	vec2 q = p + mix(sand_offset_old, sand_offset_new, passed);
+	float warp = texture(warp_texture, q * WARP_SCALE).r;
+	return ripple_profile(q.y / RIPPLE_LENGTH + warp * RIPPLE_WARP) * RIPPLE_HEIGHT;
 }
 
 // Цвет песка: на гребнях светлее, во впадинах темнее

@@ -3,13 +3,14 @@
 [ext_resource type="Script" uid="uid://djoo8ykhimp1p" path="res://main.gd" id="1_wx3qt"]
 [ext_resource type="Script" uid="uid://p7e0e034dfhj" path="res://shelf.gd" id="2_p1gr0"]
 [ext_resource type="Material" path="res://sand/sand_material.tres" id="3_sand"]
+[ext_resource type="Script" path="res://wind.gd" id="4_wind"]
 
 [sub_resource type="StandardMaterial3D" id="StandardMaterial3D_board"]
 albedo_color = Color(0.45, 0.3, 0.18, 1)
 
 [sub_resource type="BoxMesh" id="BoxMesh_board"]
 material = SubResource("StandardMaterial3D_board")
-size = Vector3(4.2, 0.2, 0.7)
+size = Vector3(3.1, 0.2, 0.7)
 
 [sub_resource type="PlaneMesh" id="PlaneMesh_sand"]
 size = Vector2(60, 60)
@@ -54,6 +55,9 @@ shape = SubResource("BoxShape3D_p1gr0")
 [node name="Shelf" type="Node3D" parent="." unique_id=64046600]
 script = ExtResource("2_p1gr0")
 
+[node name="Wind" type="Node" parent="." unique_id=1462093871]
+script = ExtResource("4_wind")
+
 [node name="UI" type="CanvasLayer" parent="." unique_id=1917301529]
 
 [node name="ResultLabel" type="Label" parent="UI" unique_id=1324077389]
@@ -80,6 +84,18 @@ theme_override_colors/font_outline_color = Color(0.25, 0.15, 0.08, 1)
 theme_override_constants/outline_size = 10
 theme_override_font_sizes/font_size = 36
 text = "Ходы: 63"
+horizontal_alignment = 1
+
+[node name="WindLabel" type="Label" parent="UI" unique_id=1739204186]
+anchors_preset = 10
+anchor_right = 1.0
+offset_top = 66.0
+offset_bottom = 104.0
+grow_horizontal = 2
+theme_override_colors/font_outline_color = Color(0.25, 0.15, 0.08, 1)
+theme_override_constants/outline_size = 8
+theme_override_font_sizes/font_size = 26
+text = "Ветер слева через 4 хода"
 horizontal_alignment = 1
 
 [node name="WorldEnvironment" type="WorldEnvironment" parent="." unique_id=206982866]
