@@ -17,7 +17,7 @@ const COVER_ALPHA = [0.0, 0.92, 0.97]  # плотность пыли сверх�
 
 var type = 0  # тип плитки (0..4): определяет цвет, форму и размер стрелки
 var digs = 0  # сколько копаний ещё осталось (0 = плитка откопана)
-var cell = Vector2i.ZERO  # клетка на поле 4x4: x и y от 0 до 3 (0 и 3 = край поля)
+var cell = Vector2i.ZERO  # клетка на поле 4x6: x от 0 до 3, y от 0 до 5 (крайние номера = край поля)
 
 
 # Начальная настройка плитки. Вызывается фабрикой сразу после создания
@@ -25,6 +25,16 @@ func setup(new_type, new_digs):
 	type = new_type
 	digs = new_digs
 	freeze = true  # плитка лежит неподвижно (без физики), пока её не отправят на полку
+	update_shadow()
+
+
+# Закопанная плитка не отбрасывает тень: иначе по тени на песке угадывается её форма
+func update_shadow():
+	var mesh_node = get_node("MeshInstance3D")
+	if digs > 0:
+		mesh_node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	else:
+		mesh_node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 
 
 # Ставит плитку на поле в точку (x, z): высота и наклон зависят от глубины, поворот случайный
@@ -45,6 +55,7 @@ func dig():
 
 	# Уменьшаем счётчик копаний
 	digs -= 1
+	update_shadow()
 
 	# Плавная анимация (0.25 секунды): все изменения идут одновременно
 	var tween = create_tween()
@@ -52,4 +63,4 @@ func dig():
 	tween.tween_property(self, "position:y", DIG_HEIGHTS[digs], 0.25)  # плитка поднимается
 	tween.tween_property(self, "rotation_degrees:z", DIG_TILTS[digs], 0.25)  # плитка выпрямляется
 	var cover = get_node("Cover")
-	tween.tween_property(cover.mesh.material, "albedo_color:a", COVER_ALPHA[digs], 0.25)  # пыль редеет
+	tween.tween_property(cover.mesh.material, "shader_parameter/alpha", COVER_ALPHA[digs], 0.25)  # песок редеет
