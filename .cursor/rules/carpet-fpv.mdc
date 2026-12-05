@@ -1,0 +1,27 @@
+---
+description: FPV flying carpet shelf — chroma key, mesh, and layout rules
+globs: scripts/carpet_visual.gd,shaders/carpet_tex.gdshader,scripts/shelf.gd,assets/carpet/**
+alwaysApply: true
+---
+
+# Ковёр FPV (1-st-try)
+
+## Цель
+Пилот за экраном. На экране перед ковра: корма внизу (посадка шаров), нос/бахрома уходит вверх в песок. Живые nebula-шары. Без серой плиты, без полки-планки, без запечённых шаров.
+
+## Как делается прозрачность (обязательно)
+- Текстура: **JPG** в `assets/carpet/`, фон/дыры = `#808080`.
+- Грузить через `Image.load_from_file` (не `preload`, если `.ctex` битый).
+- Меш: ровный `PlaneMesh` FACE_Z. Перспективу даёт арт (+ `flip_y` под FPV).
+- Шейдер: `distance(sample, key_color)` → `discard`; **оба** с `source_color`.
+
+## Запрещено
+- ArrayMesh-наклон поверх арта с уже нарисованной перспективой.
+- Пороги lum/spread без учёта `source_color`.
+- Горизонтальный shelf bar как финал.
+- Свободные `SLOT_Y` «на глаз» — только `Carpet.front_slot_local()`.
+- «Готово» без скрина.
+
+## Раскладка
+- Пилот за низом экрана; шары на корме через `front_slot_local()`.
+---

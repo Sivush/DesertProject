@@ -1,16 +1,10 @@
 [gd_scene format=3 uid="uid://ckmqbw8xk6oyi"]
 
-[ext_resource type="Script" uid="uid://djoo8ykhimp1p" path="res://main.gd" id="1_wx3qt"]
-[ext_resource type="Script" uid="uid://p7e0e034dfhj" path="res://shelf.gd" id="2_p1gr0"]
+[ext_resource type="Script" uid="uid://djoo8ykhimp1p" path="res://scripts/main.gd" id="1_wx3qt"]
+[ext_resource type="Script" uid="uid://p7e0e034dfhj" path="res://scripts/shelf.gd" id="2_p1gr0"]
 [ext_resource type="Material" path="res://sand/sand_material.tres" id="3_sand"]
-[ext_resource type="Script" path="res://wind.gd" id="4_wind"]
-
-[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_board"]
-albedo_color = Color(0.45, 0.3, 0.18, 1)
-
-[sub_resource type="BoxMesh" id="BoxMesh_board"]
-material = SubResource("StandardMaterial3D_board")
-size = Vector3(3.1, 0.2, 0.7)
+[ext_resource type="Script" path="res://scripts/wind.gd" id="4_wind"]
+[ext_resource type="Script" path="res://scripts/carpet_visual.gd" id="5_carpet"]
 
 [sub_resource type="PlaneMesh" id="PlaneMesh_sand"]
 size = Vector2(60, 60)
@@ -32,9 +26,9 @@ keep_aspect = 0
 current = true
 fov = 29.0
 
-[node name="ShelfBoard" type="MeshInstance3D" parent="Camera3D" unique_id=1973157805]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -2.7, -8)
-mesh = SubResource("BoxMesh_board")
+[node name="Carpet" type="Node3D" parent="Camera3D" unique_id=1973157805]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -2.75, -7.05)
+script = ExtResource("5_carpet")
 
 [node name="Sun" type="DirectionalLight3D" parent="." unique_id=850913009]
 transform = Transform3D(-0.8412, 0.2982, -0.4511, 0, 0.8343, 0.5514, 0.5408, 0.4638, -0.7018, 0, 10, 0)
@@ -44,6 +38,8 @@ light_specular = 1.2
 shadow_enabled = true
 
 [node name="Sand" type="StaticBody3D" parent="." unique_id=955902174]
+collision_layer = 2
+collision_mask = 0
 
 [node name="MeshInstance3D" type="MeshInstance3D" parent="Sand" unique_id=1935463391]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.25, 0)

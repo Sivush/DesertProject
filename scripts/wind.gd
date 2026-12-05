@@ -4,7 +4,7 @@ extends Node
 ## Прежний режим — случайная сторона и только крайний ряд — включается этими же настройками.
 ## Визуально порыв — песчаная волна через всё поле (effects.gd).
 
-const Effects = preload("res://effects.gd")  # эффекты (песчаная волна)
+const Effects = preload("res://scripts/effects.gd")  # эффекты (песчаная волна)
 
 
 # ---------- СИГНАЛЫ (сообщения для main.gd) ----------
@@ -14,6 +14,7 @@ signal changed  # сменилась сторона или счётчик ход
 
 # ---------- НАСТРОЙКИ ----------
 
+const ENABLED = false  # false = ветер выкл (проба ползущего фона); true = обычные порывы
 const WIND_EVERY = 4  # порыв каждые столько ходов
 const SHOW_SIDE = false  # для случайной стороны: true = известна заранее; false = выпадает в момент порыва
 const WHOLE_FIELD = true  # true = засыпает откопанные плитки по всему полю; false = только в крайнем ряду со стороны ветра
@@ -88,6 +89,8 @@ func choose_side():
 
 # Игрок сделал ход (main.gd вызывает это из use_move)
 func on_move():
+	if not ENABLED:
+		return
 	just_gusted = false
 	moves_until_gust -= 1
 	if moves_until_gust <= 0:

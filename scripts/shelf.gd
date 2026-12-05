@@ -1,7 +1,7 @@
 extends Node3D
 ## Полка: хранит собранные айтемы, раскладывает их по слотам и убирает тройки одинаковых.
 
-const Effects = preload("res://effects.gd")
+const Effects = preload("res://scripts/effects.gd")
 
 
 # ---------- СИГНАЛЫ (сообщения для main.gd) ----------
@@ -12,14 +12,15 @@ signal triple_removed  # собралась и убралась тройка о�
 
 # ---------- НАСТРОЙКИ ----------
 
-const SLOT_COUNT = 5  # сколько слотов на полке (если меняешь, подгони ширину доски ShelfBoard в сцене)
-const SLOT_SPACING = 0.55  # расстояние между слотами
-const SLOT_Y = -2.4  # высота слотов относительно камеры (минус = ниже центра экрана)
-const SLOT_DEPTH = -8.0  # расстояние от камеры до полки (минус = вперёд от камеры)
+const SLOT_COUNT = 5  # сколько слотов на ковре
+const SLOT_SPACING = 0.78  # ряд на переднем крае; позиция от Carpet.front_slot_local
+const SLOT_SCALE = 0.34
+const PUNCH_SCALE = 0.38
+# Запасной локаль камеры, если узла Carpet нет
+const SLOT_Y_FALLBACK = -2.90
+const SLOT_DEPTH_FALLBACK = -7.05
 const ARRIVE_TIME = 0.34  # сколько секунд айтем летит в слот
 const ARRIVE_WAIT = 0.42  # пауза после раскладки (чуть дольше полёта — успевает scale-punch)
-const SLOT_SCALE = 0.4  # итоговый размер на полке
-const PUNCH_SCALE = 0.44  # совсем маленький «плюх» перед финальным размером
 const PUNCH_TIME = 0.07  # длительность плюха
 const MERGE_TIME = 0.28  # тройка слетается в центр
 const MERGE_SCALE = 0.06  # во сколько сжимаются шары к центру
@@ -47,10 +48,21 @@ func has_item(item):
 # ---------- ПОЗИЦИЯ СЛОТА ----------
 
 # Где в мире находится слот с номером index.
-# Слоты привязаны к камере, поэтому полка всегда на одном месте экрана
+# Слоты от переднего края ковра (камера → Carpet), иначе запасные константы.
 func slot_position(index):
 	var camera = get_viewport().get_camera_3d()
-	var local_pos = Vector3((index - (SLOT_COUNT - 1) / 2.0) * SLOT_SPACING, SLOT_Y, SLOT_DEPTH)  # слоты по центру экрана
+	if camera == null:
+		return Vector3.ZERO
+	var carpet = camera.get_node_or_null("Carpet")
+	var local_pos: Vector3
+	if carpet != null and carpet.has_method("front_slot_local"):
+		local_pos = carpet.front_slot_local(index, SLOT_COUNT, SLOT_SPACING)
+	else:
+		local_pos = Vector3(
+			(index - (SLOT_COUNT - 1) / 2.0) * SLOT_SPACING,
+			SLOT_Y_FALLBACK,
+			SLOT_DEPTH_FALLBACK
+		)
 	return camera.global_transform * local_pos
 
 

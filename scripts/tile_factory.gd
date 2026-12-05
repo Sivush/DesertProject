@@ -1,23 +1,23 @@
 ## Фабрика айтемов: собирает глянцевый шар нужного цвета и слой песка над ним.
 ## Скрипт ни к чему не прикрепляется: main.gd вызывает его функции напрямую.
 
-const ITEM_SCENE = preload("res://Item.tscn")  # шаблон одного айтема (сцена Item.tscn)
-const ItemScript = preload("res://item.gd")  # скрипт айтема (нужен, чтобы взять его настройки)
+const ITEM_SCENE = preload("res://scenes/Item.tscn")  # шаблон одного айтема
+const ItemScript = preload("res://scripts/item.gd")
 
 
 # ---------- НАСТРОЙКИ ВНЕШНЕГО ВИДА (числа можно менять здесь) ----------
 
-# Пять типов по референсу стеклянных шаров: жёлтый, красный, бирюзовый, зелёный, фиолетовый
+# Пять типов как на orbs-five-sheet: фиолетовый, синий, золотой, зелёный, пурпурный
 const COLORS = [
-	Color(1.0, 0.82, 0.12),
-	Color(0.88, 0.12, 0.16),
-	Color(0.08, 0.58, 0.58),
-	Color(0.22, 0.78, 0.28),
-	Color(0.58, 0.22, 0.82),
+	Color(0.62, 0.22, 0.88),
+	Color(0.12, 0.55, 0.95),
+	Color(1.0, 0.72, 0.12),
+	Color(0.12, 0.82, 0.38),
+	Color(0.95, 0.28, 0.55),
 ]
 const SPHERE_RADIUS = 0.45  # радиус шара в мире
-const GLASS_SHADER = preload("res://items/glass_orb.gdshader")  # шейдер стеклянного шара
-const COVER_MATERIAL = preload("res://sand/sand_cover_material.tres")  # материал слоя песка над айтемом
+const GLASS_SHADER = preload("res://shaders/glass_orb.gdshader")
+const COVER_MATERIAL = preload("res://sand/sand_cover_material.tres")
 
 
 # Сколько всего типов айтемов
@@ -58,10 +58,7 @@ static func make_gem_material(color):
 	var material = ShaderMaterial.new()
 	material.shader = GLASS_SHADER
 	material.set_shader_parameter("gem_color", color)
-	material.set_shader_parameter("inner_glow", 0.28)
-	material.set_shader_parameter("highlight_sharp", 96.0)
-	material.set_shader_parameter("highlight_strength", 1.35)
-	material.set_shader_parameter("highlight_soft", 0.35)
+	material.set_shader_parameter("swirl_speed", 1.35)
 	return material
 
 

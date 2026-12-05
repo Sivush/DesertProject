@@ -4,7 +4,8 @@ extends Node3D
 ## Внешний вид плиток собирает tile_factory.gd, а поведение плитки (копание) описано в item.gd.
 ## Ветер живёт в wind.gd: main.gd только сообщает ему о каждом ходе.
 
-const TileFactory = preload("res://tile_factory.gd")  # фабрика плиток
+const TileFactory = preload("res://scripts/tile_factory.gd")  # фабрика плиток
+const Effects = preload("res://scripts/effects.gd")
 
 
 # ---------- НАСТРОЙКИ ----------
@@ -13,8 +14,12 @@ const GRID_W = 4  # клеток поля по ширине (слева напр
 const GRID_H = 6  # клеток поля по высоте (от дальнего края к ближнему)
 const CELL_W = 2.0  # ширина клетки в мире
 const CELL_H = 1.6  # высота клетки в мире (меньше ширины, чтобы вытянутое поле влезло в экран; плитка 1.2)
-const ITEM_COUNT = 21  # сколько плиток на уровне (должно делиться на 3 и быть не больше GRID_W * GRID_H)
+const ITEM_COUNT = 36  # много шаров по длинной полосе (кратно 3); на экране сразу видна лишь часть
 const MOVE_LIMIT = 63  # сколько ходов (кликов по плиткам) даётся на уровень
+# Длинная полоса дрейфа: перескок за краем экрана, не видно
+const DRIFT_WRAP_MIN_Z = -22.0
+const DRIFT_WRAP_MAX_Z = 22.0
+const DRIFT_MIN_SPACING = 1.2  # минимальная дистанция между центрами шаров
 
 
 # ---------- ССЫЛКИ НА УЗЛЫ СЦЕНЫ ----------
@@ -42,33 +47,37 @@ func _ready():
 	# И на сигнал ветра: когда сменилась сторона или счётчик, обновляем предупреждение
 	wind.changed.connect(update_wind_label)
 
-	# Делим поле на сетку и перемешиваем клетки, чтобы плитки не лежали друг на друге
-	var cells = []
-	for gx in GRID_W:
-		for gz in GRID_H:
-			cells.append(Vector2i(gx, gz))
-	cells.shuffle()
-
-	# Создаём плитки одну за другой
+	# Поровну уровни в песке: на песке / верхушка / закопаны
+	var burials = []
 	for i in ITEM_COUNT:
-		# Плитки идут тройками, а тройки по кругу перебирают типы (21 плитка = 7 троек: типы 0,1,2,3,4,0,1).
-		# Так плиток каждого типа всегда кратно трём, и уровень можно пройти
-		var type = floori(i / 3.0) % TileFactory.type_count()
-		# Старт: все шары открыты (ветер потом может засыпать)
-		var digs = 0
+		burials.append(i % 3)
+	burials.shuffle()
 
-		# Фабрика собирает готовую плитку, а мы ставим её в свою клетку со случайным сдвигом
-		var item = TileFactory.create(type, digs)
-		var cell = cells[i]
-		item.cell = cell  # запоминаем клетку, чтобы ветер знал, кто стоит у края
-		var x = (cell.x - (GRID_W - 1) / 2.0) * CELL_W  # номер клетки -> координата в мире, поле по центру
-		var z = (cell.y - (GRID_H - 1) / 2.0) * CELL_H
-		# Сдвиг по высоте меньше: клетки там теснее, и соседние плитки иначе налезут друг на друга
-		item.place(x + randf_range(-0.3, 0.3), z + randf_range(-0.15, 0.15))
+	# Раскладываем по всей длинной полосе (часть сразу за экраном — приедет с дрейфом)
+	for i in ITEM_COUNT:
+		var type = floori(i / 3.0) % TileFactory.type_count()
+		var item = TileFactory.create(type, 0)
 		add_child(item)
+		var pos = _find_spawn_pos(item)
+		item.cell = Vector2i(0, 0)
+		item.place(pos.x, pos.z, burials[i])
 
 	update_moves_label()
 	wind.start(GRID_W, GRID_H)
+
+
+# Случайная точка на полосе без пересечений с уже лежащими шарами
+func _find_spawn_pos(self_item):
+	var half_w = (GRID_W - 1) / 2.0 * CELL_W
+	for _attempt in 50:
+		var pos = Vector3(
+			randf_range(-half_w, half_w),
+			0.0,
+			randf_range(DRIFT_WRAP_MIN_Z, DRIFT_WRAP_MAX_Z)
+		)
+		if _drift_spot_free(pos, self_item):
+			return pos
+	return Vector3(randf_range(-half_w, half_w), 0.0, randf_range(DRIFT_WRAP_MIN_Z, DRIFT_WRAP_MAX_Z))
 
 
 # Плитки, которые лежат на поле (не на полке и не в полёте к ней). Нужно ветру
@@ -113,8 +122,60 @@ func use_move():
 	if moves_left <= 0:
 		check_out_of_moves()
 
+func _process(delta):
+	# Проба: ветер выкл — песок и шары тихо ползут сверху вниз
+	if not wind.ENABLED:
+		Effects.update_sand_drift(delta)
+		_drift_field_items(delta)
+
+
+# Шары едут вместе с рябью; уехавшие за край появляются сверху на свободном месте
+func _drift_field_items(delta):
+	var step = Effects.DRIFT_SPEED * delta
+	var span = DRIFT_WRAP_MAX_Z - DRIFT_WRAP_MIN_Z
+	for item in field_items():
+		item.position.x += step.x
+		item.position.z += step.y
+		if item.position.z > DRIFT_WRAP_MAX_Z:
+			_respawn_drift_item(item, item.position.z - span)
+		elif item.position.z < DRIFT_WRAP_MIN_Z:
+			_respawn_drift_item(item, item.position.z + span)
+
+
+# Ставит шар на новый z, подбирая x без пересечения; заново случайная глубина в песке
+func _respawn_drift_item(item, new_z):
+	item.randomize_burial()
+	var half_w = (GRID_W - 1) / 2.0 * CELL_W
+	var pos = Vector3.ZERO
+	var found = false
+	# Небольшой разброс по z, но остаёмся далеко за экраном — перескок не виден
+	for _attempt in 30:
+		pos = Vector3(randf_range(-half_w, half_w), item.position.y, new_z + randf_range(-1.0, 1.0))
+		if _drift_spot_free(pos, item):
+			found = true
+			break
+	if not found:
+		pos = Vector3(randf_range(-half_w, half_w), item.position.y, new_z)
+	item.position = pos
+
+
+func _drift_spot_free(pos, self_item):
+	var min_d2 = DRIFT_MIN_SPACING * DRIFT_MIN_SPACING
+	for other in field_items():
+		if other == self_item:
+			continue
+		var dx = other.position.x - pos.x
+		var dz = other.position.z - pos.z
+		if dx * dx + dz * dz < min_d2:
+			return false
+	return true
+
+
 # Обновляет предупреждение о ветре
 func update_wind_label():
+	if not wind.ENABLED:
+		wind_label.text = ""
+		return
 	# Во время порыва и до следующего хода показываем, откуда он налетел
 	if wind.busy:
 		wind_label.text = "Порыв %s!" % wind.SIDE_NAMES[wind.side]
@@ -166,6 +227,7 @@ func _input(event):
 		var from = camera.project_ray_origin(event.position)
 		var to = from + camera.project_ray_normal(event.position) * 100
 		var query = PhysicsRayQueryParameters3D.create(from, to)
+		query.collision_mask = 1  # только шары (песок на слое 2 — иначе перехватывает клик по закопанным)
 		var result = get_world_3d().direct_space_state.intersect_ray(query)
 		if result:
 			var item = result.collider

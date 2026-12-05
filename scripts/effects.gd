@@ -1,12 +1,15 @@
 ## Визуальные эффекты. Сюда будем добавлять новые (звуки, частицы сборки тройки и т.д.).
 ## Скрипт ни к чему не прикрепляется: другие скрипты вызывают его функции напрямую.
 
-const SAND_WAVE_SHADER = preload("res://sand/sand_wave.gdshader")  # шейдер песчаной волны ветра
-const SAND_NOISE = preload("res://sand/sand_warp.tres")  # шум для волнистого фронта и струй
+const SAND_WAVE_SHADER = preload("res://sand/sand_wave.gdshader")
+const SAND_NOISE = preload("res://sand/sand_warp.tres")
 const RELIEF_LAG = 1.5  # насколько граница нового рельефа отстаёт от фронта волны (единиц мира)
 
 static var sand_offset = Vector2.ZERO  # текущий сдвиг узора ряби (то же значение, что sand_offset_new в шейдерах)
 const START_SAND_OFFSET = Vector2(2.8, 1.2)  # стартовый сдвиг: спокойный «красивый» рельеф на первом кадре
+# Тихий дрейф ряби сверху вниз по экрану (world Z). Для пробы без ветра.
+const DRIFT_ENABLED = true
+const DRIFT_SPEED = Vector2(0.0, 0.22)  # единиц мира в секунду; y = вдоль поля сверху вниз
 
 
 # Облачко пыли: песчинки разлетаются вверх и падают.
@@ -165,6 +168,14 @@ static func spawn_sand_wave(parent, direction, center, length, width, from_progr
 # Стартовый рельеф уровня: фиксированный красивый сдвиг, без случайного «чужого» узора
 static func init_sand_relief():
 	sand_offset = START_SAND_OFFSET
+	reset_sand_relief()
+
+
+# Каждый кадр чуть сдвигает рябь (ползущий фон). Шары не двигает.
+static func update_sand_drift(delta):
+	if not DRIFT_ENABLED:
+		return
+	sand_offset += DRIFT_SPEED * delta
 	reset_sand_relief()
 
 
