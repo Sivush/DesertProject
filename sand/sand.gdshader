@@ -1,4 +1,4 @@
-// Песок пустыни под полем.
+// Песок пустыни под полем — мягкий, светлый, «пушистый».
 shader_type spatial;
 
 #include "res://sand/sand_common.gdshaderinc"
@@ -9,7 +9,8 @@ void vertex() {
 
 void fragment() {
 	ALBEDO = sand_albedo(world_pos.xz);
-	// Нормаль задана в мире, а Godot ждёт её относительно камеры: переводим через VIEW_MATRIX
 	NORMAL = normalize((VIEW_MATRIX * vec4(sand_world_normal(world_pos.xz), 0.0)).xyz);
-	ROUGHNESS = 1.0;
+	// Не глина: чуть меньше roughness — мягкий рассеянный свет по песчинкам
+	ROUGHNESS = 0.92;
+	SPECULAR = 0.12;
 }

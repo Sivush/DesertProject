@@ -21,13 +21,19 @@ window/size/viewport_width=720
 window/size/viewport_height=1280
 window/size/window_width_override=405
 window/size/window_height_override=720
-window/handheld/orientation=1
 window/stretch/mode="canvas_items"
 window/stretch/aspect="expand"
+window/handheld/orientation=1
 
 [physics]
 
 3d/physics_engine="Jolt Physics"
+
+[rendering]
+
+rendering_device/driver.windows="d3d12"
+renderer/rendering_method="mobile"
+environment/defaults/default_clear_color=Color(0.12156863, 0.16470589, 0.26666668, 1)
 
 [shader_globals]
 
@@ -47,9 +53,3 @@ wind_front={
 "type": "float",
 "value": 10000.0
 }
-
-[rendering]
-
-rendering_device/driver.windows="d3d12"
-renderer/rendering_method="mobile"
-environment/defaults/default_clear_color=Color(0.12156863, 0.16470589, 0.26666668, 1)

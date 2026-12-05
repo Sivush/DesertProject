@@ -6,6 +6,7 @@ const SAND_NOISE = preload("res://sand/sand_warp.tres")  # шум для вол�
 const RELIEF_LAG = 1.5  # насколько граница нового рельефа отстаёт от фронта волны (единиц мира)
 
 static var sand_offset = Vector2.ZERO  # текущий сдвиг узора ряби (то же значение, что sand_offset_new в шейдерах)
+const START_SAND_OFFSET = Vector2(2.8, 1.2)  # стартовый сдвиг: спокойный «красивый» рельеф на первом кадре
 
 
 # Облачко пыли: песчинки разлетаются вверх и падают.
@@ -47,14 +48,15 @@ static func spawn_dust(parent, pos):
 	parent.get_tree().create_timer(1.0).timeout.connect(dust.queue_free)
 
 
-# Золотые блёстки: разлетаются вверх, падают и гаснут.
+# Блёстки цвета шара (или золото, если цвет не передали): разлетаются вверх, падают и гаснут.
 # parent: узел, в который добавится эффект (обычно главная сцена)
 # pos: место в мире, где появятся блёстки
 # amount: сколько блёсток
-static func spawn_gold(parent, pos, amount):
+# color: цвет шара; если не задан — классическое золото
+static func spawn_gold(parent, pos, amount, color = Color(1.0, 0.9, 0.45)):
 	var gold = CPUParticles3D.new()
 
-	# Одна блёстка: крошечная яркая золотая сфера без теней.
+	# Одна блёстка: крошечная яркая сфера без теней.
 	# Цвет берётся из color_ramp ниже, поэтому материал читает цвет частицы (vertex_color_use_as_albedo)
 	var mesh = SphereMesh.new()
 	mesh.radius = 0.03
@@ -67,10 +69,17 @@ static func spawn_gold(parent, pos, amount):
 	gold.mesh = mesh
 	gold.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
-	# Цвет за время жизни: яркое золото, к концу тает до прозрачного
+	# Яркий цвет шара → чуть темнее и прозрачнее к концу жизни
+	var bright = Color(
+		minf(color.r * 1.15 + 0.12, 1.0),
+		minf(color.g * 1.15 + 0.12, 1.0),
+		minf(color.b * 1.15 + 0.12, 1.0),
+		1.0
+	)
+	var fade = Color(color.r * 0.85, color.g * 0.85, color.b * 0.85, 0.0)
 	var ramp = Gradient.new()
-	ramp.set_color(0, Color(1.0, 0.9, 0.45, 1.0))
-	ramp.set_color(1, Color(1.0, 0.7, 0.2, 0.0))
+	ramp.set_color(0, bright)
+	ramp.set_color(1, fade)
 	gold.color_ramp = ramp
 
 	# Поведение частиц: летят выше и дольше, чем песчинки, чтобы было видно на фоне пыли
@@ -122,10 +131,17 @@ static func spawn_sand_wave(parent, direction, center, length, width, from_progr
 	# Поворачиваем квадрат так, чтобы его ось X смотрела туда, куда дует ветер
 	wave.rotation.y = atan2(-direction.z, direction.x)
 
-	# Рельеф: позади волны песок ложится новым узором. Новый узор = случайный сдвиг ряби
+	# Рельеф: позади волны рябь чуть сдвигается по ветру (тот же характер узора, не «другая пустыня»)
 	var dir2 = Vector2(direction.x, direction.z)
+	if dir2.length_squared() < 0.0001:
+		dir2 = Vector2(0, 1)
+	else:
+		dir2 = dir2.normalized()
+	var across = Vector2(-dir2.y, dir2.x)
+	# Сдвиг на несколько шагов ряби вдоль ветра + лёгкий боковой дрейф
+	var shift = dir2 * randf_range(1.8, 3.2) + across * randf_range(-0.7, 0.7)
 	RenderingServer.global_shader_parameter_set("sand_offset_old", sand_offset)
-	sand_offset = Vector2(randf_range(-100, 100), randf_range(-100, 100))
+	sand_offset += shift
 	RenderingServer.global_shader_parameter_set("sand_offset_new", sand_offset)
 	RenderingServer.global_shader_parameter_set("wind_dir", dir2)
 
@@ -146,8 +162,14 @@ static func spawn_sand_wave(parent, direction, center, length, width, from_progr
 	)
 
 
+# Стартовый рельеф уровня: фиксированный красивый сдвиг, без случайного «чужого» узора
+static func init_sand_relief():
+	sand_offset = START_SAND_OFFSET
+	reset_sand_relief()
+
+
 # Закрепляет новый узор ряби на всём поле: старый больше не нужен.
-# Вызывается в конце волны и в начале уровня (если прошлый уровень перезапустили посреди волны)
+# Вызывается в конце волны и после init_sand_relief()
 static func reset_sand_relief():
 	RenderingServer.global_shader_parameter_set("sand_offset_old", sand_offset)
 	RenderingServer.global_shader_parameter_set("sand_offset_new", sand_offset)

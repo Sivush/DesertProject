@@ -11,7 +11,7 @@ const float STREAKS = 8.0;  // сколько песчаных струй поп
 const float MAX_ALPHA = 0.85;  // плотность песка во фронте
 
 uniform sampler2D noise_texture : filter_linear_mipmap, repeat_enable;
-uniform vec3 sand_color : source_color = vec3(0.9, 0.77, 0.55);
+uniform vec3 sand_color : source_color = vec3(0.90, 0.74, 0.48);
 uniform float progress = 0.0;  // где сейчас фронт: 0 = у начала квадрата, 1 = у конца. Двигает код
 uniform vec2 quad_size = vec2(1.0, 1.0);  // размер квадрата: вдоль ветра и поперёк
 

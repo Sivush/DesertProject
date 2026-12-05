@@ -1,11 +1,13 @@
 extends Node3D
-## Полка: хранит собранные плитки, раскладывает их по слотам и убирает тройки одинаковых.
+## Полка: хранит собранные айтемы, раскладывает их по слотам и убирает тройки одинаковых.
+
+const Effects = preload("res://effects.gd")
 
 
 # ---------- СИГНАЛЫ (сообщения для main.gd) ----------
 
 signal shelf_full  # полка заполнилась
-signal triple_removed  # собралась и убралась тройка одинаковых плиток
+signal triple_removed  # собралась и убралась тройка одинаковых айтемов
 
 
 # ---------- НАСТРОЙКИ ----------
@@ -14,12 +16,21 @@ const SLOT_COUNT = 5  # сколько слотов на полке (если м
 const SLOT_SPACING = 0.55  # расстояние между слотами
 const SLOT_Y = -2.4  # высота слотов относительно камеры (минус = ниже центра экрана)
 const SLOT_DEPTH = -8.0  # расстояние от камеры до полки (минус = вперёд от камеры)
+const ARRIVE_TIME = 0.34  # сколько секунд айтем летит в слот
+const ARRIVE_WAIT = 0.42  # пауза после раскладки (чуть дольше полёта — успевает scale-punch)
+const SLOT_SCALE = 0.4  # итоговый размер на полке
+const PUNCH_SCALE = 0.44  # совсем маленький «плюх» перед финальным размером
+const PUNCH_TIME = 0.07  # длительность плюха
+const MERGE_TIME = 0.28  # тройка слетается в центр
+const MERGE_SCALE = 0.06  # во сколько сжимаются шары к центру
+const MERGE_GOLD = 36  # сколько золотых блёсток в момент сбора
+const MERGE_LIFT = 0.2  # чуть поднять центр слёта к камере, чтобы взрыв был читаемее
 
 
 # ---------- СОСТОЯНИЕ ----------
 
-var items = []  # плитки на полке по порядку слева направо
-var busy = false  # true, пока идёт анимация (в это время клики по плиткам игнорируются)
+var items = []  # айтемы на полке по порядку слева направо
+var busy = false  # true, пока идёт анимация (в это время клики по айтемам игнорируются)
 
 
 # ---------- ПРОСТЫЕ ПРОВЕРКИ ----------
@@ -28,7 +39,7 @@ var busy = false  # true, пока идёт анимация (в это врем
 func is_full():
 	return items.size() >= SLOT_COUNT
 
-# Эта плитка уже на полке?
+# Этот айтем уже на полке?
 func has_item(item):
 	return items.has(item)
 
@@ -43,28 +54,28 @@ func slot_position(index):
 	return camera.global_transform * local_pos
 
 
-# ---------- ДОБАВЛЕНИЕ ПЛИТКИ ----------
+# ---------- ДОБАВЛЕНИЕ АЙТЕМА ----------
 
 func add_item(item):
 	busy = true
 
-	# Ищем место: если на полке уже есть плитки такого же типа, ставим новую рядом с ними
+	# Ищем место: если на полке уже есть айтемы такого же типа, ставим новый рядом с ними
 	var insert_at = items.size()
 	for i in items.size():
 		if items[i].type == item.type:
 			insert_at = i + 1
 	items.insert(insert_at, item)
 
-	# Отключаем физику и клики по плитке, пока она на полке
+	# Отключаем физику и клики по айтему, пока он на полке
 	item.freeze = true
 	item.get_node("CollisionShape3D").set_deferred("disabled", true)
 
-	# Раскладываем плитки по слотам и ждём окончания анимации
+	# Раскладываем айтемы по слотам и ждём окончания анимации
 	arrange()
-	await get_tree().create_timer(0.5).timeout
+	await get_tree().create_timer(ARRIVE_WAIT).timeout
 
 	# Убираем тройки, если они собрались
-	remove_matches()
+	await remove_matches()
 	busy = false
 
 	# Если после этого полка всё ещё полная, игра проиграна
@@ -74,38 +85,86 @@ func add_item(item):
 
 # ---------- РАСКЛАДКА ----------
 
-# Плавно переносит все плитки в их слоты и уменьшает до размера слота
+# Прямой полёт в слот + scale-punch: в конце короткий «плюх» по размеру
 func arrange():
 	for i in items.size():
 		var item = items[i]
+		var mesh = item.get_node("MeshInstance3D")
+		var target = slot_position(i)
+		var punch = Vector3(PUNCH_SCALE, PUNCH_SCALE, PUNCH_SCALE)
+		var settled = Vector3(SLOT_SCALE, SLOT_SCALE, SLOT_SCALE)
+
 		var tween = create_tween()
-		tween.set_parallel(true)
-		tween.tween_property(item, "global_position", slot_position(i), 0.4)  # летит в слот
-		# Уменьшаем плитку и стрелку (они отдельные узлы, поэтому каждую отдельно)
-		tween.tween_property(item.get_node("MeshInstance3D"), "scale", Vector3(0.4, 0.4, 0.4), 0.4)
-		tween.tween_property(item.get_node("Arrow"), "scale", Vector3(0.4, 0.4, 0.4), 0.4)
+		tween.set_trans(Tween.TRANS_QUAD)
+		tween.set_ease(Tween.EASE_OUT)
+		# Летит в слот и сжимается почти до размера полки
+		tween.tween_property(item, "global_position", target, ARRIVE_TIME)
+		tween.parallel().tween_property(mesh, "scale", punch, ARRIVE_TIME)
+		# Плюх: чуть крупнее → финальный размер
+		tween.set_trans(Tween.TRANS_BACK)
+		tween.set_ease(Tween.EASE_OUT)
+		tween.tween_property(mesh, "scale", settled, PUNCH_TIME)
 
 
 # ---------- ТРОЙКИ ----------
 
-# Убирает с полки любые три одинаковых плитки
+# Убирает тройки: шары слетаются в центр группы → золотой взрыв → сдвиг оставшихся
 func remove_matches():
-	# Считаем, сколько плиток каждого типа лежит на полке
+	var cleared_any = false
+	while true:
+		var group = _find_triple()
+		if group.is_empty():
+			break
+		cleared_any = true
+		await _merge_triple(group)
+
+	if cleared_any:
+		arrange()
+		await get_tree().create_timer(ARRIVE_WAIT * 0.6).timeout
+
+
+# Первые три айтема одного типа, которых хватает на тройку
+func _find_triple():
 	var counts = {}
 	for item in items:
-		var type = item.type
-		counts[type] = counts.get(type, 0) + 1
+		counts[item.type] = counts.get(item.type, 0) + 1
 
-	# Если какого-то типа три или больше, удаляем три плитки этого типа
 	for type in counts:
 		if counts[type] >= 3:
-			var removed = 0
-			for item in items.duplicate():
-				if item.type == type and removed < 3:
-					items.erase(item)
-					item.queue_free()
-					removed += 1
-			triple_removed.emit()  # сообщаем main.gd, что тройка собрана
+			var group = []
+			for item in items:
+				if item.type == type:
+					group.append(item)
+					if group.size() == 3:
+						return group
+	return []
 
-	# Сдвигаем оставшиеся плитки, чтобы закрыть пустые места
-	arrange()
+
+# Слёт трёх шаров в центр, золото, удаление
+func _merge_triple(group):
+	for item in group:
+		items.erase(item)
+
+	var center = Vector3.ZERO
+	for item in group:
+		center += item.global_position
+	center /= float(group.size())
+	center.y += MERGE_LIFT
+
+	var shrink = Vector3(MERGE_SCALE, MERGE_SCALE, MERGE_SCALE)
+	for item in group:
+		var mesh = item.get_node("MeshInstance3D")
+		var tween = create_tween()
+		tween.set_parallel(true)
+		tween.set_trans(Tween.TRANS_QUAD)
+		tween.set_ease(Tween.EASE_IN)
+		tween.tween_property(item, "global_position", center, MERGE_TIME)
+		tween.tween_property(mesh, "scale", shrink, MERGE_TIME)
+
+	await get_tree().create_timer(MERGE_TIME).timeout
+
+	Effects.spawn_gold(get_parent(), center, MERGE_GOLD, group[0].gem_color)
+	for item in group:
+		item.queue_free()
+
+	triple_removed.emit()

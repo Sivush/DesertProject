@@ -53,7 +53,7 @@ var grid_h = 0
 func start(new_grid_w, new_grid_h):
 	grid_w = new_grid_w
 	grid_h = new_grid_h
-	Effects.reset_sand_relief()
+	Effects.init_sand_relief()
 	moves_until_gust = WIND_EVERY
 	if side_known():
 		choose_side()

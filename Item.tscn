@@ -2,17 +2,18 @@
 
 [ext_resource type="Script" uid="uid://cxxl1tuoktegu" path="res://item.gd" id="1_item"]
 
-[sub_resource type="BoxMesh" id="BoxMesh_p1gr0"]
-size = Vector3(1, 0.15, 1)
+[sub_resource type="SphereMesh" id="SphereMesh_item"]
+radius = 0.45
+height = 0.9
 
-[sub_resource type="BoxShape3D" id="BoxShape3D_7uki8"]
-size = Vector3(1, 0.15, 1)
+[sub_resource type="SphereShape3D" id="SphereShape3D_item"]
+radius = 0.45
 
 [node name="RigidBody3D" type="RigidBody3D" unique_id=550193378]
 script = ExtResource("1_item")
 
 [node name="MeshInstance3D" type="MeshInstance3D" parent="." unique_id=1619026150]
-mesh = SubResource("BoxMesh_p1gr0")
+mesh = SubResource("SphereMesh_item")
 
 [node name="CollisionShape3D" type="CollisionShape3D" parent="." unique_id=1392310729]
-shape = SubResource("BoxShape3D_7uki8")
+shape = SubResource("SphereShape3D_item")

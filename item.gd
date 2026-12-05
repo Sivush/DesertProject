@@ -1,6 +1,6 @@
 extends RigidBody3D
-## Одна плитка (осколок). Скрипт прикреплён к корневому узлу сцены Item.tscn.
-## Плитка сама знает свой тип, сколько копаний ей осталось, умеет копаться и засыпаться ветром.
+## Один айтем (глянцевый шар). Скрипт прикреплён к корневому узлу сцены Item.tscn.
+## Айтем знает свой тип, сколько копаний осталось, умеет копаться и засыпаться ветром.
 
 const Effects = preload("res://effects.gd")  # эффекты (пыль)
 
@@ -9,35 +9,36 @@ const Effects = preload("res://effects.gd")  # эффекты (пыль)
 # Индекс в списках = сколько копаний осталось у плитки (0, 1 или 2).
 # Сейчас плитки лежат под одним слоем (main.gd), значения для 2 остались на случай глубоких плиток
 
-const DIG_HEIGHTS = [0.33, 0.28, 0.24]  # высота плитки: чем глубже, тем ниже в песке
-const DIG_TILTS = [0, 10, 15]  # наклон плитки в градусах: чем глубже, тем больше наклон
+# Поверхность песка ≈ 0.25, радиус шара ≈ 0.45.
+# digs=0: центр у плоскости песка → шар наполовину в песке (не парит).
+# digs=1+: глубже + слой песка сверху.
+const DIG_HEIGHTS = [0.27, 0.12, 0.06]
+const DIG_TILTS = [0, 8, 14]  # наклон в градусах: чем глубже, тем сильнее «утонул»
 const GOLD_BURST = 15  # сколько золотых блёсток вылетает при обычном копании
-const GOLD_BURST_FULL = 40  # сколько блёсток, когда плитка откопана до конца
-const COVER_ALPHA = [0.0, 0.92, 0.97]  # плотность пыли сверху: 0 = пыли нет, 1 = полностью закрыто 
+const GOLD_BURST_FULL = 40  # сколько блёсток, когда айтем откопан до конца
+const COVER_ALPHA = [0.0, 0.98, 0.99]  # плотность песка сверху: шар почти не читается, намёк — искры
 
 
-# ---------- ДАННЫЕ ПЛИТКИ ----------
+# ---------- ДАННЫЕ АЙТЕМА ----------
 
-var type = 0  # тип плитки (0..4): определяет цвет, форму и размер стрелки
-var digs = 0  # сколько копаний ещё осталось (0 = плитка откопана)
+var type = 0  # тип (0..4): цвет шара
+var digs = 0  # сколько копаний ещё осталось (0 = откопан)
 var cell = Vector2i.ZERO  # клетка на поле 4x6: x от 0 до 3, y от 0 до 5 (крайние номера = край поля)
+var gem_color = Color(1.0, 0.9, 0.45)  # цвет шара для искр (ставит фабрика)
 
 
 # Начальная настройка плитки. Вызывается фабрикой сразу после создания
-func setup(new_type, new_digs):
+func setup(new_type, new_digs, new_color = Color(1.0, 0.9, 0.45)):
 	type = new_type
 	digs = new_digs
+	gem_color = new_color
 	freeze = true  # плитка лежит неподвижно (без физики), пока её не отправят на полку
 	update_shadow()
 
 
-# Закопанная плитка не отбрасывает тень: иначе по тени на песке угадывается её форма
+# На поле шар утоплен в песке — тень рисуется на плоскости и выглядит как «парит», поэтому всегда выкл.
 func update_shadow():
-	var mesh_node = get_node("MeshInstance3D")
-	if digs > 0:
-		mesh_node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	else:
-		mesh_node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+	get_node("MeshInstance3D").cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
 
 # Ставит плитку на поле в точку (x, z): высота и наклон зависят от глубины, поворот случайный
@@ -61,11 +62,11 @@ func dig():
 	digs -= 1
 	update_shadow()
 
-	# Золото рассыпается: когда плитка откопана до конца, блёсток больше
+	# Искры цвета шара: когда откопан до конца, блёсток больше
 	if digs == 0:
-		Effects.spawn_gold(get_parent(), effect_pos, GOLD_BURST_FULL)
+		Effects.spawn_gold(get_parent(), effect_pos, GOLD_BURST_FULL, gem_color)
 	else:
-		Effects.spawn_gold(get_parent(), effect_pos, GOLD_BURST)
+		Effects.spawn_gold(get_parent(), effect_pos, GOLD_BURST, gem_color)
 
 	# Плавная анимация (0.25 секунды): все изменения идут одновременно
 	var tween = create_tween()
