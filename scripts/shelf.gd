@@ -1,62 +1,61 @@
 extends Node3D
-## Полка: хранит собранные айтемы, раскладывает их по слотам и убирает тройки одинаковых.
+## Полка: шары садятся на корму ковра (между камерой и тканью).
 
 const Effects = preload("res://scripts/effects.gd")
 
 
-# ---------- СИГНАЛЫ (сообщения для main.gd) ----------
-
-signal shelf_full  # полка заполнилась
-signal triple_removed  # собралась и убралась тройка одинаковых айтемов
+signal shelf_full
+signal triple_removed
 
 
-# ---------- НАСТРОЙКИ ----------
-
-const SLOT_COUNT = 5  # сколько слотов на ковре
-const SLOT_SPACING = 0.52  # ряд на корме широкого ковра; позиция от Carpet.front_slot_local
-const SLOT_SCALE = 0.34
-const PUNCH_SCALE = 0.38
-# Запасной локаль камеры, если узла Carpet нет
-const SLOT_Y_FALLBACK = -2.90
-const SLOT_DEPTH_FALLBACK = -7.05
-const ARRIVE_TIME = 0.34  # сколько секунд айтем летит в слот
-const ARRIVE_WAIT = 0.42  # пауза после раскладки (чуть дольше полёта — успевает scale-punch)
-const PUNCH_TIME = 0.07  # длительность плюха
-const MERGE_TIME = 0.28  # тройка слетается в центр
-const MERGE_SCALE = 0.06  # во сколько сжимаются шары к центру
-const MERGE_GOLD = 36  # сколько золотых блёсток в момент сбора
-const MERGE_LIFT = 0.2  # чуть поднять центр слёта к камере, чтобы взрыв был читаемее
+const SLOT_COUNT = 5
+const SLOT_SPACING = 0.55
+const SLOT_SCALE = 0.46
+const PUNCH_SCALE = 0.52
+# Запасной ряд в локали камеры: ближе камеры, чем ковёр z=-6.7
+const SLOT_Y_FALLBACK = -2.40
+const SLOT_DEPTH_FALLBACK = -6.35
+const ARRIVE_TIME = 0.34
+const ARRIVE_WAIT = 0.42
+const PUNCH_TIME = 0.07
+const MERGE_TIME = 0.28
+const MERGE_SCALE = 0.06
+const MERGE_GOLD = 36
+const MERGE_LIFT = 0.12
 
 
-# ---------- СОСТОЯНИЕ ----------
-
-var items = []  # айтемы на полке по порядку слева направо
-var busy = false  # true, пока идёт анимация (в это время клики по айтемам игнорируются)
+var items = []
+var busy = false
 
 
-# ---------- ПРОСТЫЕ ПРОВЕРКИ ----------
-
-# Полка полностью занята?
 func is_full():
 	return items.size() >= SLOT_COUNT
 
-# Этот айтем уже на полке?
+
 func has_item(item):
 	return items.has(item)
 
 
-# ---------- ПОЗИЦИЯ СЛОТА ----------
+func _camera() -> Camera3D:
+	return get_viewport().get_camera_3d()
 
-# Где в мире находится слот с номером index.
-# Слоты от переднего края ковра (камера → Carpet), иначе запасные константы.
-func slot_position(index):
-	var camera = get_viewport().get_camera_3d()
+
+func _carpet() -> Node3D:
+	var camera = _camera()
+	if camera == null:
+		return null
+	return camera.get_node_or_null("Carpet") as Node3D
+
+
+func slot_position(index: int) -> Vector3:
+	var camera = _camera()
 	if camera == null:
 		return Vector3.ZERO
-	var carpet = camera.get_node_or_null("Carpet")
+	var carpet = _carpet()
 	var local_pos: Vector3
 	if carpet != null and carpet.has_method("front_slot_local"):
-		local_pos = carpet.front_slot_local(index, SLOT_COUNT, SLOT_SPACING)
+		# front_slot в локали ковра → в локаль камеры (ковёр — ребёнок камеры)
+		local_pos = carpet.transform * carpet.front_slot_local(index, SLOT_COUNT, SLOT_SPACING)
 	else:
 		local_pos = Vector3(
 			(index - (SLOT_COUNT - 1) / 2.0) * SLOT_SPACING,
@@ -66,41 +65,49 @@ func slot_position(index):
 	return camera.global_transform * local_pos
 
 
-# ---------- ДОБАВЛЕНИЕ АЙТЕМА ----------
-
 func add_item(item):
 	busy = true
 
-	# Ищем место: если на полке уже есть айтемы такого же типа, ставим новый рядом с ними
 	var insert_at = items.size()
 	for i in items.size():
 		if items[i].type == item.type:
 			insert_at = i + 1
 	items.insert(insert_at, item)
 
-	# Отключаем физику и клики по айтему, пока он на полке
-	item.freeze = true
-	item.get_node("CollisionShape3D").set_deferred("disabled", true)
+	_prepare_for_shelf(item)
 
-	# Раскладываем айтемы по слотам и ждём окончания анимации
 	arrange()
 	await get_tree().create_timer(ARRIVE_WAIT).timeout
 
-	# Убираем тройки, если они собрались
 	await remove_matches()
 	busy = false
 
-	# Если после этого полка всё ещё полная, игра проиграна
 	if is_full():
 		shelf_full.emit()
 
 
-# ---------- РАСКЛАДКА ----------
+func _prepare_for_shelf(item) -> void:
+	item.freeze = true
+	item.linear_velocity = Vector3.ZERO
+	item.angular_velocity = Vector3.ZERO
+	item.rotation = Vector3.ZERO
+	item.gravity_scale = 0.0
+	if item.has_node("CollisionShape3D"):
+		item.get_node("CollisionShape3D").set_deferred("disabled", true)
+	if item.has_node("Cover"):
+		var cover = item.get_node("Cover")
+		cover.visible = false
+		if cover.mesh and cover.mesh.material:
+			cover.mesh.material.set_shader_parameter("alpha", 0.0)
 
-# Прямой полёт в слот + scale-punch: в конце короткий «плюх» по размеру
+
 func arrange():
 	for i in items.size():
 		var item = items[i]
+		if not is_instance_valid(item):
+			continue
+		_prepare_for_shelf(item)
+		# Остаёмся в дереве сцены (не child ковра) — стабильный global_position
 		var mesh = item.get_node("MeshInstance3D")
 		var target = slot_position(i)
 		var punch = Vector3(PUNCH_SCALE, PUNCH_SCALE, PUNCH_SCALE)
@@ -109,18 +116,14 @@ func arrange():
 		var tween = create_tween()
 		tween.set_trans(Tween.TRANS_QUAD)
 		tween.set_ease(Tween.EASE_OUT)
-		# Летит в слот и сжимается почти до размера полки
 		tween.tween_property(item, "global_position", target, ARRIVE_TIME)
+		tween.parallel().tween_property(item, "rotation", Vector3.ZERO, ARRIVE_TIME)
 		tween.parallel().tween_property(mesh, "scale", punch, ARRIVE_TIME)
-		# Плюх: чуть крупнее → финальный размер
 		tween.set_trans(Tween.TRANS_BACK)
 		tween.set_ease(Tween.EASE_OUT)
 		tween.tween_property(mesh, "scale", settled, PUNCH_TIME)
 
 
-# ---------- ТРОЙКИ ----------
-
-# Убирает тройки: шары слетаются в центр группы → золотой взрыв → сдвиг оставшихся
 func remove_matches():
 	var cleared_any = false
 	while true:
@@ -135,7 +138,6 @@ func remove_matches():
 		await get_tree().create_timer(ARRIVE_WAIT * 0.6).timeout
 
 
-# Первые три айтема одного типа, которых хватает на тройку
 func _find_triple():
 	var counts = {}
 	for item in items:
@@ -152,7 +154,6 @@ func _find_triple():
 	return []
 
 
-# Слёт трёх шаров в центр, золото, удаление
 func _merge_triple(group):
 	for item in group:
 		items.erase(item)
@@ -161,7 +162,9 @@ func _merge_triple(group):
 	for item in group:
 		center += item.global_position
 	center /= float(group.size())
-	center.y += MERGE_LIFT
+	var camera = _camera()
+	if camera != null:
+		center += camera.global_transform.basis.z * (-MERGE_LIFT)
 
 	var shrink = Vector3(MERGE_SCALE, MERGE_SCALE, MERGE_SCALE)
 	for item in group:

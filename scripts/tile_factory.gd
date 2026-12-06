@@ -79,6 +79,7 @@ static func make_sphere():
 static func make_cover(alpha, gem_color = Color(1.0, 0.78, 0.25)):
 	# У каждого айтема своя копия материала: плотность песка разная и меняется при копании
 	var material = COVER_MATERIAL.duplicate()
+	material.render_priority = 0
 	material.set_shader_parameter("alpha", alpha)
 	material.set_shader_parameter("gem_color", gem_color)
 

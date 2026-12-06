@@ -4,5 +4,6 @@
 [ext_resource type="Texture2D" path="res://sand/sand_warp.tres" id="2_warp"]
 
 [resource]
+render_priority = 0
 shader = ExtResource("1_shader")
 shader_parameter/warp_texture = ExtResource("2_warp")

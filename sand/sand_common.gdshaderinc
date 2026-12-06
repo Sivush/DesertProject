@@ -14,9 +14,9 @@ const float GRAIN_STRENGTH = 0.045;
 const float DUNE_SCALE = 0.014;
 const float DUNE_HEIGHT = 0.022;
 const float SECONDARY = 0.1;  // едва заметная вторая рябь — не ломает главный узор
-// Тёплая пустынная охра
-const vec3 SAND_LOW = vec3(0.72, 0.55, 0.34);
-const vec3 SAND_HIGH = vec3(0.90, 0.74, 0.48);
+// Тёплая охра, глубже и без «жёлтой засветки»
+const vec3 SAND_LOW = vec3(0.58, 0.42, 0.26);
+const vec3 SAND_HIGH = vec3(0.78, 0.62, 0.38);
 
 uniform sampler2D warp_texture : filter_linear_mipmap, repeat_enable;
 

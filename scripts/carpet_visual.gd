@@ -1,15 +1,16 @@
 extends Node3D
-## Основной ковёр FPV: волновой magic_carpet + albedo PNG с альфой.
-## Пилот за низом экрана; шары — front_slot_local() на корме.
+## Основной ковёр FPV. Шары полки — front_slot_local() на видимой корме.
 
 const CARPET_SHADER = preload("res://shaders/magic_carpet.gdshader")
 const CARPET_PATH = "res://assets/carpet/carpet_albedo.png"
 
-# FACE_Z: X — ширина экрана, Y — вверх в песок (длина ковра)
 const WIDTH = 3.4
 const HEIGHT = 2.6
 const MESH_Y = 0.05
-const SLOT_FROM_BOTTOM = 0.18
+# Ряд на ткани кормы (синее поле со звёздами), не под нижним обрезом кадра
+const SLOT_FROM_BOTTOM = 0.62
+# +Z = к камере (поверх ткани)
+const SLOT_Z = 0.32
 
 
 func _ready():
@@ -42,12 +43,11 @@ func _ready():
 	add_child(mi)
 
 
+## Локаль Carpet: X ряд, Y от кормы к носу, +Z к камере (поверх ткани).
 func front_slot_local(index: int, count: int, spacing: float) -> Vector3:
 	var x = (index - (count - 1) / 2.0) * spacing
-	var y_bottom = position.y + MESH_Y - HEIGHT * 0.5
-	var y = y_bottom + HEIGHT * SLOT_FROM_BOTTOM
-	var z = position.z - 0.08
-	return Vector3(x, y, z)
+	var y = MESH_Y - HEIGHT * 0.5 + HEIGHT * SLOT_FROM_BOTTOM
+	return Vector3(x, y, SLOT_Z)
 
 
 func _load_carpet_tex() -> ImageTexture:

@@ -9,7 +9,7 @@ static var sand_offset = Vector2.ZERO  # текущий сдвиг узора р
 const START_SAND_OFFSET = Vector2(2.8, 1.2)  # стартовый сдвиг: спокойный «красивый» рельеф на первом кадре
 # Тихий дрейф ряби сверху вниз по экрану (world Z). Для пробы без ветра.
 const DRIFT_ENABLED = true
-const DRIFT_SPEED = Vector2(0.0, 0.22)  # единиц мира в секунду; y = вдоль поля сверху вниз
+const DRIFT_SPEED = Vector2(0.0, 0.55)  # единиц мира в секунду; y = вдоль поля сверху вниз
 
 
 # Облачко пыли: песчинки разлетаются вверх и падают.
@@ -171,11 +171,12 @@ static func init_sand_relief():
 	reset_sand_relief()
 
 
-# Каждый кадр чуть сдвигает рябь (ползущий фон). Шары не двигает.
+# Каждый кадр чуть сдвигает рябь. Минус: в шейдере q = p + offset, поэтому
+# −DRIFT совпадает с движением шаров (+Z / вниз по экрану).
 static func update_sand_drift(delta):
 	if not DRIFT_ENABLED:
 		return
-	sand_offset += DRIFT_SPEED * delta
+	sand_offset -= DRIFT_SPEED * delta
 	reset_sand_relief()
 
 
