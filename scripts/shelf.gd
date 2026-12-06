@@ -13,7 +13,7 @@ signal triple_removed  # собралась и убралась тройка о�
 # ---------- НАСТРОЙКИ ----------
 
 const SLOT_COUNT = 5  # сколько слотов на ковре
-const SLOT_SPACING = 0.78  # ряд на переднем крае; позиция от Carpet.front_slot_local
+const SLOT_SPACING = 0.52  # ряд на корме широкого ковра; позиция от Carpet.front_slot_local
 const SLOT_SCALE = 0.34
 const PUNCH_SCALE = 0.38
 # Запасной локаль камеры, если узла Carpet нет

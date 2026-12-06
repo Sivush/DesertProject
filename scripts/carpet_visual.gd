@@ -1,16 +1,15 @@
 extends Node3D
-## Ковёр FPV: пилот ЗА низом экрана, смотрит вперёд по ковру.
-## Низ экрана = корма (посадка шаров); верх арта = нос/бахрома уходит в песок.
-## Текстуру переворачиваем по Y (раньше бахрома была у низа = «кормой вперёд»).
+## Основной ковёр FPV: волновой magic_carpet + albedo PNG с альфой.
+## Пилот за низом экрана; шары — front_slot_local() на корме.
 
-const CARPET_SHADER = preload("res://shaders/carpet_tex.gdshader")
-const CARPET_PATH = "res://assets/carpet/carpet-fpv-perspective.jpg"
+const CARPET_SHADER = preload("res://shaders/magic_carpet.gdshader")
+const CARPET_PATH = "res://assets/carpet/carpet_albedo.png"
 
-const WIDTH = 5.0
-const HEIGHT = 2.4
-const MESH_Y = 0.15
-# Посадка у низа экрана (корма), не у бахромы-носа
-const SLOT_FROM_BOTTOM = 0.22
+# FACE_Z: X — ширина экрана, Y — вверх в песок (длина ковра)
+const WIDTH = 3.4
+const HEIGHT = 2.6
+const MESH_Y = 0.05
+const SLOT_FROM_BOTTOM = 0.18
 
 
 func _ready():
@@ -22,10 +21,17 @@ func _ready():
 	var mat = ShaderMaterial.new()
 	mat.shader = CARPET_SHADER
 	mat.set_shader_parameter("carpet_tex", tex)
+	mat.set_shader_parameter("alpha_scissor", 0.5)
+	mat.set_shader_parameter("wave_speed", 3.5)
+	mat.set_shader_parameter("wave_amplitude", 0.04)
+	mat.set_shader_parameter("edge_flutter", 0.08)
+	mat.set_shader_parameter("roughness_val", 0.85)
 
 	var mesh = PlaneMesh.new()
 	mesh.size = Vector2(WIDTH, HEIGHT)
 	mesh.orientation = PlaneMesh.FACE_Z
+	mesh.subdivide_width = 32
+	mesh.subdivide_depth = 48
 	mesh.material = mat
 
 	var mi = MeshInstance3D.new()
@@ -49,6 +55,4 @@ func _load_carpet_tex() -> ImageTexture:
 	var img = Image.load_from_file(abs_path)
 	if img == null or img.is_empty():
 		return null
-	# Нос с бахромой → вверх экрана (вдаль); корма → низ (пилот за телефоном)
-	img.flip_y()
 	return ImageTexture.create_from_image(img)

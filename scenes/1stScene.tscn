@@ -27,7 +27,7 @@ current = true
 fov = 29.0
 
 [node name="Carpet" type="Node3D" parent="Camera3D" unique_id=1973157805]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -2.75, -7.05)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -3.15, -6.95)
 script = ExtResource("5_carpet")
 
 [node name="Sun" type="DirectionalLight3D" parent="." unique_id=850913009]

@@ -25,3 +25,8 @@ assets/
 ```
 
 Главная сцена задаётся uid в `project.godot` (`1stScene.tscn`).
+
+## Важно по ковру
+- Chroma: `source_color` + `distance` к `#808080`, иначе серая плита.
+- Текстура через `Image.load_from_file`; плоский PlaneMesh; `flip_y` (пилот за низом экрана).
+- Посадка шаров: `Carpet.front_slot_local()`, не свободный `SLOT_Y`.
