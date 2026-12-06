@@ -10,16 +10,16 @@ const Effects = preload("res://scripts/effects.gd")
 
 # ---------- НАСТРОЙКИ ----------
 
-const GRID_W = 4  # клеток поля по ширине (слева направо)
+const GRID_W = 5  # клеток поля по ширине (слева направо)
 const GRID_H = 6  # клеток поля по высоте (от дальнего края к ближнему)
-const CELL_W = 2.0  # ширина клетки в мире
+const CELL_W = 1.7  # ширина клетки в мире
 const CELL_H = 1.6  # высота клетки в мире (меньше ширины, чтобы вытянутое поле влезло в экран; плитка 1.2)
-const ITEM_COUNT = 36  # много шаров по длинной полосе (кратно 3); на экране сразу видна лишь часть
-const MOVE_LIMIT = 63  # сколько ходов (кликов по плиткам) даётся на уровень
+const ITEM_COUNT = 105  # густо по полосе; кратно 3 и 7 цветам (7×15)
+const MOVE_LIMIT = 125  # сколько ходов (кликов по плиткам) даётся на уровень
 # Длинная полоса дрейфа: перескок за краем экрана, не видно
-const DRIFT_WRAP_MIN_Z = -22.0
-const DRIFT_WRAP_MAX_Z = 22.0
-const DRIFT_MIN_SPACING = 1.2  # минимальная дистанция между центрами шаров
+const DRIFT_WRAP_MIN_Z = -28.0
+const DRIFT_WRAP_MAX_Z = 28.0
+const DRIFT_MIN_SPACING = 1.05  # минимальная дистанция между центрами шаров
 
 
 # ---------- ССЫЛКИ НА УЗЛЫ СЦЕНЫ ----------
@@ -47,10 +47,16 @@ func _ready():
 	# И на сигнал ветра: когда сменилась сторона или счётчик, обновляем предупреждение
 	wind.changed.connect(update_wind_label)
 
-	# Поровну уровни в песке: на песке / верхушка / закопаны
+	# Больше закопанных: ~10% на песке, ~20% верхушка, ~70% под песком
 	var burials = []
 	for i in ITEM_COUNT:
-		burials.append(i % 3)
+		var r = float(i) / float(ITEM_COUNT)
+		if r < 0.10:
+			burials.append(0)  # ON_SAND
+		elif r < 0.30:
+			burials.append(1)  # TIP
+		else:
+			burials.append(2)  # BURIED
 	burials.shuffle()
 
 	# Раскладываем по всей длинной полосе (часть сразу за экраном — приедет с дрейфом)
@@ -69,7 +75,7 @@ func _ready():
 # Случайная точка на полосе без пересечений с уже лежащими шарами
 func _find_spawn_pos(self_item):
 	var half_w = (GRID_W - 1) / 2.0 * CELL_W
-	for _attempt in 50:
+	for _attempt in 80:
 		var pos = Vector3(
 			randf_range(-half_w, half_w),
 			0.0,

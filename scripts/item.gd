@@ -67,7 +67,14 @@ func apply_burial(burial_level):
 
 
 func randomize_burial():
-	apply_burial([Burial.ON_SAND, Burial.TIP, Burial.BURIED].pick_random())
+	# Чаще закопанные при респавне с дрейфа
+	var roll = randf()
+	var level = Burial.BURIED
+	if roll < 0.10:
+		level = Burial.ON_SAND
+	elif roll < 0.30:
+		level = Burial.TIP
+	apply_burial(level)
 	position.y = BURIAL_HEIGHTS[burial]
 	rotation_degrees.z = BURIAL_TILTS[burial]
 
